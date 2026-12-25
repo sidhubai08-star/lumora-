@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumora | Student Workspace</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ --bg:#0b0814;--panel:#191329;--line:#34284b;
+ --accent:#a879ff;--pink:#e66bff;--text:#f5efff;--muted:#b9accd
+}
+body{
+ margin:0;background:radial-gradient(ellipse at top right,#30164e,var(--bg) 55%);
+ color:var(--text);font-family:system-ui,sans-serif;min-height:100vh
+}
+header{
+ display:flex;align-items:center;justify-content:space-between;
+ padding:20px 5%;border-bottom:1px solid var(--line)
+}
+.brand{font-size:29px;font-weight:850;letter-spacing:-1.5px}
+.logo{color:var(--accent);margin-right:7px}
+small,.muted{color:var(--muted)}
+main{max-width:1050px;margin:auto;padding:24px 5% 105px}
+nav{
+ display:flex;gap:8px;position:fixed;bottom:0;left:0;right:0;
+ background:#151021;border-top:1px solid var(--line);
+ padding:10px;z-index:10;justify-content:center
+}
+button,input,select,textarea{font:inherit}
+button{
+ cursor:pointer;border:1px solid var(--line);border-radius:12px;
+ padding:11px 16px;background:#261c39;color:var(--text)
+}
+button:hover{border-color:var(--accent)}
+button.primary{
+ background:linear-gradient(120deg,#7946e8,#b34fda);
+ border:0;font-weight:650
+}
+nav button{flex:1;max-width:145px;padding:9px 4px;font-size:12px}
+nav button.active{background:#49316c;border-color:var(--accent)}
+nav b{display:block;font-size:21px;margin-bottom:3px}
+.hero,.panel,.tile{
+ border:1px solid var(--line);border-radius:22px;
+ background:linear-gradient(145deg,#241a37,#151020);
+ padding:22px
+}
+.hero{
+ background:radial-gradient(circle at 90% 20%,#6833a3,transparent 45%),
+ linear-gradient(135deg,#24163d,#171023);
+ padding:30px 24px
+}
+.eyebrow{font-size:11px;letter-spacing:2px;color:#d3b8ff;font-weight:700}
+h1{font-size:clamp(30px,6vw,54px);line-height:1.1;margin:12px 0}
+h2{font-size:23px;margin:0 0 16px}
+h3{margin:0 0 8px}
+p{line-height:1.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:13px;margin:18px 0}
+.tile{padding:18px;cursor:pointer;text-align:left}
+.tile span{font-size:26px;display:block;margin-bottom:10px}
+.tile strong{display:block;font-size:17px}
+.panel{margin:16px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.stat{padding:14px 9px;border:1px solid var(--line);border-radius:16px;background:var(--panel);text-align:center}
+.stat b{font-size:25px;color:#c6a4ff;display:block}
+.stat small{font-size:11px}
+input,select,textarea{
+ width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);
+ background:#100c1a;color:var(--text);margin:6px 0 12px
+}
+textarea{min-height:140px;resize:vertical}
+label{font-size:14px;color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.row button{flex:0 0 auto}
+.item{
+ display:flex;align-items:center;gap:10px;padding:13px 0;
+ border-bottom:1px solid var(--line);overflow-wrap:anywhere
+}
+.item:last-child{border:0}
+.item input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.item .grow{flex:1;min-width:0}
+.item button{padding:7px 10px;font-size:12px}
+.done{text-decoration:line-through;color:var(--muted)}
+.progress{height:9px;background:#30233f;border-radius:10px;overflow:hidden}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--pink))}
+.clock{font-size:clamp(56px,15vw,100px);font-weight:750;letter-spacing:-4px;text-align:center;font-variant-numeric:tabular-nums}
+.center{text-align:center}
+.option{display:block;width:100%;text-align:left;margin:10px 0}
+.option.selected{border-color:var(--accent);background:#422965}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><span class="logo">✦</span>Lumora</div>
+ <small>STUDENT SPACE</small>
+</header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<script>
+const $=id=>document.getElementById(id);
+const defaults={
+ stream:"Science",grade:"11",tasks:[],notes:[],
+ sessions:0,score:0,attempts:0
+};
+let data;
+try{
+ data={...defaults,...JSON.parse(localStorage.getItem("lumora-v1")||"{}")};
+}catch(e){data={...defaults}}
+function save(){
+ try{localStorage.setItem("lumora-v1",JSON.stringify(data))}
+ catch(e){alert("Browser storage is unavailable.")}
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[c]);
+const pages=[
+ ["home","✦","Home"],["notes","▤","Notes"],
+ ["plan","☑","Planner"],["quiz","◇","Quiz"],["focus","◷","Focus"]
+];
+let page="home";
+let quizIndex=0,chosen=-1,score=0,finished=false;
+let seconds=1500,running=false,deadline=0,interval=null;
+const subjects={
+ Science:["Physics","Chemistry","Mathematics","Biology"],
+ Commerce:["Accountancy","Economics","Business Studies"],
+ Arts:["History","Political Science","Geography","Sociology"]
+};
+const opts=(arr,sel)=>arr.map(x=>
+ `<option ${x===sel?"selected":""} value="${esc(x)}">${esc(x)}</option>`
+).join("");
+function go(p){
+ page=p;render();window.scrollTo(0,0)
+}
+function render(){
+ $("nav").innerHTML=pages.map(([id,icon,label])=>
+ `<button class="${page===id?"active":""}" onclick="go('${id}')"><b>${icon}</b>${label}</button>`
+ ).join("");
+ if(page==="home")home();
+ if(page==="notes")notes();
+ if(page==="plan")plan();
+ if(page==="quiz")quiz();
+ if(page==="focus")focus();
+}
+function home(){
+ const done=data.tasks.filter(t=>t.done).length;
+ const pct=data.tasks.length?Math.round(done/data.tasks.length*100):0;
+ $("main").innerHTML=`
+ <section class="hero">
+ <div class="eyebrow">YOUR LEARNING UNIVERSE</div>
+ <h1>Welcome to Lumora ✦</h1>
+ <p class="muted">Your personal space to plan, practise and focus.</p>
+ <button class="primary" onclick="go('plan')">Open study planner →</button>
+ </section>
+ <div class="stats">
+ <div class="stat"><b>${done}/${data.tasks.length}</b><small>Tasks done</small></div>
+ <div class="stat"><b>${data.sessions}</b><small>Focus sessions</small></div>
+ <div class="stat"><b>${data.attempts?Math.round(data.score/data.attempts*100)+"%":"—"}</b><small>Quiz accuracy</small></div>
+ </div>
+ <section class="panel">
+ <h3>Student profile</h3>
+ <label>Class</label>
+ <select onchange="data.grade=this.value;save()">${opts(["9","10","11","12"],data.grade)}</select>
+ <label>Stream</label>
+ <select onchange="data.stream=this.value;save();render()">${opts(Object.keys(subjects),data.stream)}</select>
+ </section>
+ <h2>${esc(data.stream)} subjects</h2>
+ <div class="grid">${subjects[data.stream].map((s,i)=>
+ `<button class="tile" onclick="openNotes(${i})"><span>${["◈","✧","▧","◎"][i]}</span><strong>${s}</strong><small>Open notes</small></button>`
+ ).join("")}</div>
+ <section class="panel">
+ <h3>Task progress · ${pct}%</h3>
+ <div class="progress"><i style="width:${pct}%"></i></div>
+ </section>`;
+}
+let noteSubject="";
+function openNotes(i){noteSubject=subjects[data.stream][i];go("notes")}
+function notes(){
+ if(!subjects[data.stream].includes(noteSubject))noteSubject=subjects[data.stream][0];
+ $("main").innerHTML=`
+ <h2>Chapter notes</h2>
+ <section class="panel">
+ <label>Subject</label>
+ <select id="subject">${opts(subjects[data.stream],noteSubject)}</select>
+ <label>Chapter or title</label>
+ <input id="chapter" placeholder="e.g. Redox reactions">
+ <label>Your notes</label>
+ <textarea id="noteText" placeholder="Write formulas, definitions and revision points..."></textarea>
+ <button class="primary" onclick="addNote()">Save note</button>
+ </section>
+ <h2>Saved notes</h2>
+ ${data.notes.map((n,i)=>({n,i})).filter(x=>x.n.stream===data.stream).map(({n,i})=>
+ `<section class="panel">
+ <small>${esc(n.subject)}</small><h3>${esc(n.title)}</h3>
+ <p style="white-space:pre-wrap">${esc(n.text)}</p>
+ <div class="row"><button onclick="editNote(${i})">Edit</button>
+ <button onclick="removeNote(${i})">Delete</button></div>
+ </section>`).join("")||'<p class="muted">No notes yet.</p>'}`;
+}
+let editing=-1;
+function addNote(){
+ const title=$("chapter").value.trim(),text=$("noteText").value.trim();
+ if(!title||!text){alert("Add a title and notes.");return}
+ const n={title,text,subject:$("subject").value,stream:data.stream};
+ if(editing>=0)data.notes[editing]=n;else data.notes.push(n);
+ editing=-1;save();render()
+}
+function editNote(i){
+ const n=data.notes[i];editing=i;
+ $("subject").value=n.subject;$("chapter").value=n.title;$("noteText").value=n.text;
+ window.scrollTo(0,0)
+}
+function removeNote(i){
+ if(confirm("Delete this note?")){data.notes.splice(i,1);editing=-1;save();render()}
+}
+function plan(){
+ $("main").innerHTML=`
+ <h2>Study planner</h2>
+ <section class="panel">
+ <label>Study task</label>
+ <input id="task" placeholder="Revise chapter 9">
+ <label>Subject</label>
+ <select id="taskSubject">${opts(subjects[data.stream])}</select>
+ <label>Due date</label><input type="date" id="due">
+ <button class="primary" onclick="addTask()">+ Add task</button>
+ </section>
+ <section class="panel"><h3>My checklist</h3>
+ ${data.tasks.map((t,i)=>`
+ <div class="item">
+ <input type="checkbox" ${t.done?"checked":""} onchange="toggleTask(${i},this.checked)">
+ <div class="grow ${t.done?"done":""}">${esc(t.title)}<br>
+ <small>${esc(t.subject)} ${t.due?" · "+esc(t.due):""}</small></div>
+ <button onclick="deleteTask(${i})">×</button></div>`).join("")||
+ '<p class="muted">Add your first study task.</p>'}
+ </section>`;
+}
+function addTask(){
+ const title=$("task").value.trim();if(!title)return;
+ data.tasks.push({title,subject:$("taskSubject").value,due:$("due").value,done:false});
+ save();render()
+}
+function toggleTask(i,v){data.tasks[i].done=v;save();render()}
+function deleteTask(i){data.tasks.splice(i,1);save();render()}
+const questions={
+ Science:[
+ ["What is the SI unit of pressure?",["Joule","Pascal","Watt","Newton"],1],
+ ["Oxidation involves:",["Gain of electrons","Loss of electrons","No change","Loss of protons"],1],
+ ["The slope of a distance-time graph gives:",["Speed","Force","Mass","Energy"],0],
+ ["Which is a vector quantity?",["Temperature","Time","Velocity","Energy"],2],
+ ["The sum of interior angles of a triangle is:",["90°","180°","270°","360°"],1]
+ ],
+ Commerce:[
+ ["Assets equal:",["Liabilities + equity","Revenue − expenses","Sales only","Cash only"],0],
+ ["A rise in price usually causes quantity demanded to:",["Rise","Fall","Double","Stay fixed"],1],
+ ["The journal is a book of:",["Original entry","Final accounts","Stock only","Cash only"],0],
+ ["Profit is revenue minus:",["Assets","Expenses","Capital","Drawings"],1],
+ ["A balance sheet shows:",["Daily sales","Financial position","Only expenses","Only cash"],1]
+ ],
+ Arts:[
+ ["The French Revolution began in:",["1789","1947","1914","1857"],0],
+ ["The study of government is called:",["Biology","Political science","Geology","Physics"],1],
+ ["Lines of latitude run:",["East-west","North-south","Diagonally","Vertically"],0],
+ ["A primary historical source is:",["A contemporary diary","A modern textbook","A recent summary","A review"],0],
+ ["The equator is at:",["0° latitude","90° latitude","0° longitude","180° latitude"],0]
+ ]
+};
+function quiz(){
+ const qs=questions[data.stream];
+ if(finished){
+ $("main").innerHTML=`<section class="hero center"><h2>Quiz complete ✦</h2>
+ <h1>${score}/${qs.length}</h1><p>Results saved to your dashboard.</p>
+ <button class="primary" onclick="restartQuiz()">Try again</button></section>`;
+ return;
+ }
+ const [q,options,answer]=qs[quizIndex];
+ $("main").innerHTML=`
+ <div class="eyebrow">${esc(data.stream)} PRACTICE</div>
+ <h2>Question ${quizIndex+1} of ${qs.length}</h2>
+ <div class="progress"><i style="width:${(quizIndex+1)/qs.length*100}%"></i></div>
+ <section class="panel"><h3>${esc(q)}</h3>
+ ${options.map((o,i)=>`<button class="option ${chosen===i?"selected":""}" onclick="choose(${i})">${String.fromCharCode(65+i)}. ${esc(o)}</button>`).join("")}
+ <button class="primary" ${chosen<0?"disabled":""} onclick="nextQ()">Submit answer</button>
+ </section>`;
+}
+function choose(i){chosen=i;quiz()}
+function nextQ(){
+ if(chosen<0)return;
+ const q=questions[data.stream][quizIndex];
+ if(chosen===q[2])score++;
+ quizIndex++;chosen=-1;
+ if(quizIndex>=questions[data.stream].length){
+ finished=true;data.score+=score;
+ data.attempts+=questions[data.stream].length;save()
+ }
+ quiz()
+}
+function restartQuiz(){quizIndex=0;chosen=-1;score=0;finished=false;quiz()}
+function focus(){
+ $("main").innerHTML=`
+ <h2>Focus studio</h2>
+ <section class="hero center">
+ <div class="eyebrow">POMODORO TIMER</div>
+ <div id="clock" class="clock"></div>
+ <p class="muted" id="timerStatus"></p>
+ <div class="row" style="justify-content:center">
+ <button class="primary" onclick="toggleTimer()">${running?"Pause":"Start"}</button>
+ <button onclick="resetTimer()">Reset</button>
+ </div>
+ <div class="row" style="justify-content:center;margin-top:18px">
+ <button onclick="preset(25)">25 min</button>
+ <button onclick="preset(5)">5 min</button>
+ <button onclick="preset(45)">45 min</button>
+ </div>
+ </section>
+ <section class="panel"><h3>Completed focus sessions</h3>
+ <h1>${data.sessions}</h1></section>`;
+ tick()
+}
+function tick(){
+ if(running){
+ seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+ if(seconds===0){
+ running=false;clearInterval(interval);
+ data.sessions++;save();if(page==="focus")focus();return
+ }
+ }
+ if($("clock")){
+ $("clock").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+ $("timerStatus").textContent=running?"Focus session running":seconds===0?"Session complete!":"Ready to focus";
+ }
+}
+function toggleTimer(){
+ if(running){tick();running=false;clearInterval(interval)}
+ else{
+ if(seconds===0)seconds=1500;
+ deadline=Date.now()+seconds*1000;running=true;
+ interval=setInterval(tick,250)
+ }
+ focus()
+}
+function resetTimer(){running=false;clearInterval(interval);seconds=1500;focus()}
+function preset(min){running=false;clearInterval(interval);seconds=min*60;focus()}
+render();
+</script>
+</body>
+</html>
